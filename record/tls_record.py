@@ -2,11 +2,17 @@ from dataclasses import dataclass
 
 from alert import Alert, AlertLevel, AlertDescription
 
-__all__ = ["TLSRecordHeader"]
+__all__ = ["TLSRecordHeader", "TLSRecord"]
 
 from common import ContentType
 
 from reader.validation_result import ValidationResult
+
+
+@dataclass(frozen=True)
+class TLSRecord:
+    content_type: int
+    fragment: bytes
 
 
 @dataclass(frozen=True)

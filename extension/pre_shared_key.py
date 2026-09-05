@@ -38,6 +38,17 @@ class PreSharedKeyClientHello(new.TLSObject):
     identities: list[PskIdentity]
     binders: list[PskBinderEntry]
 
+    @property
+    def binder_truncate_length(self) -> int:
+        """
+        binder 値を計算するときに truncate するべきバイト長を計算する。
+        :return: binders フィールドの、長さヘッダを含めたバイト長。
+        """
+        return 2 + sum(
+            1 + len(binder.psk_binder_entry)
+            for binder in self.binders
+        )
+
     @classmethod
     def _get_lengths(cls) -> list[int | tuple | None]:
         return [

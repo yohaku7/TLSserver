@@ -3,17 +3,19 @@ from dataclasses import dataclass
 
 from common import ExtensionType
 from reader import new
+from .cookie import Cookie
 from .early_data import EarlyData
 
 from .ec_point_formats import ECPointFormats
 from .encrypt_then_mac import EncryptThenMAC
 from .extended_master_secret import ExtendedMasterSecret
 from .key_share import KeyShare
+from .padding import Padding
 from .pre_shared_key import PreSharedKey
 from .psk_key_exchange_modes import PskKeyExchangeModes
 from .record_size_limit import RecordSizeLimit
 from .renegotiation_info import RenegotiationInfo
-from .server_name import ServerName
+from .server_name import ServerName, ServerNameList
 from .session_ticket import SessionTicket
 from .signature_algorithms import SignatureAlgorithms, SignatureAlgorithmsCert
 from .supported_groups import SupportedGroups
@@ -24,7 +26,7 @@ __all__ = [
 ]
 
 extensions: dict[ExtensionType, type[new.TLSObject]] = {
-    ExtensionType.server_name: ServerName,
+    ExtensionType.server_name: ServerNameList,
     ExtensionType.supported_versions: SupportedVersions,
     ExtensionType.ec_point_formats: ECPointFormats,
     ExtensionType.supported_groups: SupportedGroups,
@@ -39,6 +41,8 @@ extensions: dict[ExtensionType, type[new.TLSObject]] = {
     ExtensionType.record_size_limit: RecordSizeLimit,
     ExtensionType.pre_shared_key: PreSharedKey,
     ExtensionType.early_data: EarlyData,
+    ExtensionType.padding: Padding,
+    ExtensionType.cookie: Cookie,
 }
 
 

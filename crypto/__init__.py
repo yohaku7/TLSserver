@@ -1,2 +1,1 @@
-from .handshake_context import HandshakeContext
-from .tls_key import TLSKey, SessionTicket
+from .tls_key import TLSConnectionKey, SessionTicket

@@ -15,7 +15,7 @@ class ExtensionType(IntEnum):
     signed_certificate_timestamp = 18
     client_certificate_type = 19
     server_certificate_type = 20
-    padding = 21
+    padding = 21  # RFC7685
     encrypt_then_mac = 22
     extended_master_secret = 23
     record_size_limit = 28

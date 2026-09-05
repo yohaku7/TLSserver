@@ -11,7 +11,7 @@ __all__ = [
 
 @dataclass(frozen=True)
 class KeyShareEntry(new.TLSObject):
-    group: NamedGroup
+    group: int
     key_exchange: bytes
 
     @classmethod
@@ -35,7 +35,7 @@ class KeyShareClientHello(new.TLSObject):
 
 @dataclass(frozen=True)
 class KeyShareHelloRetryRequest(new.TLSObject):
-    selected_group: NamedGroup
+    selected_group: int
 
     @classmethod
     def _get_lengths(cls) -> list[int | tuple | None]:
