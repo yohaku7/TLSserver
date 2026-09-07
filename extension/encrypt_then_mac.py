@@ -1,11 +1,6 @@
-from dataclasses import dataclass
-
-from reader import new
-from reader.new import BytesConvertable, BytesConverter
+from common import ExtensionType
+from reader.struct import TLSExtension
 
 
-@dataclass(frozen=True)
-class EncryptThenMAC(new.TLSObject):
-    @classmethod
-    def _get_lengths(cls) -> list[BytesConverter | BytesConvertable]:
-        return []
+class EncryptThenMAC(TLSExtension):
+    extension_type = ExtensionType.encrypt_then_mac

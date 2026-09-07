@@ -1,51 +1,42 @@
 from dataclasses import dataclass
 
-from common import HandshakeType, NamedGroup
-from reader import BytesReader, new
+from common import HandshakeType, ExtensionType
 
 __all__ = [
-    "KeyShare", "KeyShareServerHello", "KeyShareHelloRetryRequest", "KeyShareClientHello",
+    "KeyShareServerHello", "KeyShareHelloRetryRequest", "KeyShareClientHello",
     "KeyShareEntry"
 ]
 
-
-@dataclass(frozen=True)
-class KeyShareEntry(new.TLSObject):
-    group: int
-    key_exchange: bytes
-
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            2,
-            (2, True),
-        ]
+from reader.struct import TLSExtension, uint16, variable, TLSObject, vector
 
 
-@dataclass(frozen=True)
-class KeyShareClientHello(new.TLSObject):
-    client_shares: list[KeyShareEntry]
-
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            (2, True),
-        ]
+@dataclass
+class KeyShareEntry(TLSObject):
+    group: uint16
+    key_exchange: variable[2]
 
 
-@dataclass(frozen=True)
-class KeyShareHelloRetryRequest(new.TLSObject):
-    selected_group: int
+@dataclass
+class KeyShareClientHello(TLSExtension):
+    extension_type = ExtensionType.key_share
+    handshake_context = HandshakeType.client_hello
 
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            2
-        ]
+    client_shares: vector[2, KeyShareEntry]
 
 
-@dataclass(frozen=True)
-class KeyShareServerHello(new.TLSObject):
+@dataclass
+class KeyShareHelloRetryRequest(TLSExtension):
+    extension_type = ExtensionType.key_share
+    handshake_context = HandshakeType.hello_retry_request
+
+    selected_group: uint16
+
+
+@dataclass
+class KeyShareServerHello(TLSExtension):
+    extension_type = ExtensionType.key_share
+    handshake_context = HandshakeType.server_hello
+
     server_share: KeyShareEntry
 
     @classmethod
@@ -53,20 +44,3 @@ class KeyShareServerHello(new.TLSObject):
         return [
             None
         ]
-
-
-class KeyShare:
-    @classmethod
-    def parse(cls, br: BytesReader, **additional_data):
-        h_type = additional_data["handshake_type"]
-        if h_type == HandshakeType.client_hello:
-            return KeyShareClientHello.parse(br)
-        elif h_type == HandshakeType.server_hello:
-            return KeyShareServerHello.parse(br)
-
-    @classmethod
-    def from_bytes(cls, data: bytes, **additional_data):
-        br = BytesReader(data)
-        res = cls.parse(br, **additional_data)
-        assert br.rest_length == 0
-        return res

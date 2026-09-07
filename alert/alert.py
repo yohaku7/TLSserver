@@ -1,22 +1,20 @@
 from dataclasses import dataclass
-from enum import IntEnum
 
-from reader import new
-from tls_object import TLSIntEnum
+from reader.struct import TLSIntEnum, TLSObject
 
 __all__ = ["AlertLevel", "Alert", "AlertDescription"]
 
 
-class AlertLevel(TLSIntEnum, IntEnum):
+class AlertLevel(TLSIntEnum):
+    byte_length = 1
+
     warning = 1
     fatal = 2
 
-    @classmethod
-    def byte_length(cls) -> int:
-        return 1
 
+class AlertDescription(TLSIntEnum):
+    byte_length = 1
 
-class AlertDescription(TLSIntEnum, IntEnum):
     close_notify = 0
     unexpected_message = 10
     bad_record_mac = 20
@@ -45,19 +43,8 @@ class AlertDescription(TLSIntEnum, IntEnum):
     certificate_required = 116
     no_application_protocol = 120
 
-    @classmethod
-    def byte_length(cls) -> int:
-        return 1
 
-
-@dataclass(frozen=True)
-class Alert(new.TLSObject):
+@dataclass
+class Alert(TLSObject):
     level: AlertLevel
     description: AlertDescription
-
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            1,
-            1
-        ]

@@ -1,27 +1,21 @@
 from dataclasses import dataclass
-from enum import IntEnum
 
-from reader import new
-from tls_object import TLSIntEnum
+from common import ExtensionType
+from reader.struct import TLSExtension, vector, TLSIntEnum
+
 
 # Reference: RFC8446 §4.2.9
 
 
-class PskKeyExchangeMode(TLSIntEnum, IntEnum):
+class PskKeyExchangeMode(TLSIntEnum):
+    byte_length = 1
+
     psk_ke = 0
     psk_dhe_ke = 1
 
-    @classmethod
-    def byte_length(cls) -> int:
-        return 1
 
+@dataclass
+class PskKeyExchangeModes(TLSExtension):
+    extension_type = ExtensionType.psk_key_exchange_modes
 
-@dataclass(frozen=True)
-class PskKeyExchangeModes(new.TLSObject):
-    ke_modes: PskKeyExchangeMode
-
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            (1, True)
-        ]
+    ke_modes: vector[1, PskKeyExchangeMode]

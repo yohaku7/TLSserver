@@ -1,21 +1,12 @@
 from dataclasses import dataclass
 
 from common import ContentType
-from reader import new
+from reader.struct import TLSObject, uint16
 
 
-@dataclass(frozen=True)
-class TLSCiphertext(new.TLSObject):
+@dataclass
+class TLSCiphertext(TLSObject):
     opaque_type: ContentType
-    legacy_record_version: int
-    length: int
+    legacy_record_version: uint16
+    length: uint16
     encrypted_record: bytes
-
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            1,
-            2,
-            2,
-            -1
-        ]

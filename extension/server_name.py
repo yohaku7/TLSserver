@@ -1,28 +1,18 @@
 # -*- coding: UTF-8 -*-
 from dataclasses import dataclass
 
-from reader import new
+from common import ExtensionType
+from reader.struct import TLSExtension, TLSObject, uint8, variable, vector
 
 
-@dataclass(frozen=True)
-class ServerName(new.TLSObject):
-    name_type: int
-    name: bytes
-
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            1,
-            (2, True),
-        ]
+@dataclass
+class ServerName(TLSObject):
+    name_type: uint8
+    name: variable[2]
 
 
-@dataclass(frozen=True)
-class ServerNameList(new.TLSObject):
-    server_name_list: list[ServerName]
+@dataclass
+class ServerNameList(TLSExtension):
+    extension_type = ExtensionType.server_name
 
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            (2, True),
-        ]
+    server_name_list: vector[2, ServerName]

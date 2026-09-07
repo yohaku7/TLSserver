@@ -1,9 +1,9 @@
-from enum import IntEnum
-
-from tls_object import TLSIntEnum
+from reader.struct import TLSIntEnum
 
 
-class SignatureScheme(TLSIntEnum, IntEnum):
+class SignatureScheme(TLSIntEnum):
+    byte_length = 2
+
     # refer:
     # https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-signaturescheme
     rsa_pkcs1_sha1 = 0x0201
@@ -52,7 +52,3 @@ class SignatureScheme(TLSIntEnum, IntEnum):
     mldsa44 = 0x0904
     mldsa65 = 0x0905
     mldsa87 = 0x0906
-
-    @classmethod
-    def byte_length(cls) -> int:
-        return 2

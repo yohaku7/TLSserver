@@ -1,42 +1,33 @@
 from dataclasses import dataclass
 
-from common import HandshakeType
-from reader import new, BytesReader
+from common import HandshakeType, ExtensionType
 
 # RFC8446 §4.2.11 を参照。
 
-__all__ = ["PreSharedKey", "PreSharedKeyClientHello", "PreSharedKeyServerHello", "PskIdentity", "PskBinderEntry"]
+__all__ = ["PreSharedKeyClientHello", "PreSharedKeyServerHello", "PskIdentity", "PskBinderEntry"]
+
+from reader.struct import TLSObject, variable, uint32, TLSExtension, vector, uint16
 
 
-@dataclass(frozen=True)
-class PskIdentity(new.TLSObject):
-    identity: bytes
-    obfuscated_ticket_age: int
-
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            (2, True),
-            4,
-        ]
+@dataclass
+class PskIdentity(TLSObject):
+    identity: variable[2]
+    obfuscated_ticket_age: uint32
 
 
-@dataclass(frozen=True)
-class PskBinderEntry(new.TLSObject):
-    psk_binder_entry: bytes
-
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            (1, True),
-        ]
+@dataclass
+class PskBinderEntry(TLSObject):
+    psk_binder_entry: variable[1]
 
 
 # 実体は OfferedPsks である。
-@dataclass(frozen=True)
-class PreSharedKeyClientHello(new.TLSObject):
-    identities: list[PskIdentity]
-    binders: list[PskBinderEntry]
+@dataclass
+class PreSharedKeyClientHello(TLSExtension):
+    extension_type = ExtensionType.pre_shared_key
+    handshake_context = HandshakeType.client_hello
+
+    identities: vector[2, PskIdentity]
+    binders: vector[2, PskBinderEntry]
 
     @property
     def binder_truncate_length(self) -> int:
@@ -49,37 +40,10 @@ class PreSharedKeyClientHello(new.TLSObject):
             for binder in self.binders
         )
 
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            (2, True),
-            (2, True),
-        ]
 
+@dataclass
+class PreSharedKeyServerHello(TLSExtension):
+    extension_type = ExtensionType.pre_shared_key
+    handshake_context = HandshakeType.server_hello
 
-@dataclass(frozen=True)
-class PreSharedKeyServerHello(new.TLSObject):
-    selected_identity: int
-
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            2,
-        ]
-
-
-class PreSharedKey:
-    @classmethod
-    def parse(cls, br: BytesReader, **additional_data):
-        h_type = additional_data["handshake_type"]
-        if h_type == HandshakeType.client_hello:
-            return PreSharedKeyClientHello.parse(br)
-        elif h_type == HandshakeType.server_hello:
-            return PreSharedKeyServerHello.parse(br)
-
-    @classmethod
-    def from_bytes(cls, data: bytes, **additional_data):
-        br = BytesReader(data)
-        res = cls.parse(br, **additional_data)
-        assert br.rest_length == 0
-        return res
+    selected_identity: uint16

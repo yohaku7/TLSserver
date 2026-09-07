@@ -1,9 +1,9 @@
-from enum import IntEnum
-
-from tls_object import TLSIntEnum
+from reader.struct import TLSIntEnum
 
 
-class NamedGroup(TLSIntEnum, IntEnum):
+class NamedGroup(TLSIntEnum):
+    byte_length = 2
+
     # ECDHE
     secp256r1 = 0x0017
     secp384r1 = 0x0018
@@ -17,7 +17,3 @@ class NamedGroup(TLSIntEnum, IntEnum):
     ffdhe4096 = 0x0102
     ffdhe6144 = 0x0103
     ffdhe8192 = 0x0104
-
-    @classmethod
-    def byte_length(cls) -> int:
-        return 2

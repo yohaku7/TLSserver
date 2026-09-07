@@ -1,14 +1,8 @@
-from dataclasses import dataclass
+from common import ExtensionType
+from reader.struct import TLSExtension
 
-from reader import new
 
+class Padding(TLSExtension):
+    extension_type = ExtensionType.padding
 
-@dataclass(frozen=True)
-class Padding(new.TLSObject):
     padding: bytes
-
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            -1,
-        ]

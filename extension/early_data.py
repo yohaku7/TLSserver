@@ -1,32 +1,28 @@
 from dataclasses import dataclass
 
-from common import HandshakeType
-from reader import BytesReader, new
+from common import HandshakeType, ExtensionType
+from reader import BytesReader
+from reader.struct import TLSExtension, uint32
 
 
-@dataclass(frozen=True)
-class EarlyDataIndicationClientHello(new.TLSObject):
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return []
+@dataclass
+class EarlyDataIndicationClientHello(TLSExtension):
+    extension_type = ExtensionType.early_data
+    handshake_context = HandshakeType.client_hello
 
 
-@dataclass(frozen=True)
-class EarlyDataIndicationEncryptedExtensions(new.TLSObject):
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return []
+@dataclass
+class EarlyDataIndicationEncryptedExtensions(TLSExtension):
+    extension_type = ExtensionType.early_data
+    handshake_context = HandshakeType.encrypted_extensions
 
 
-@dataclass(frozen=True)
-class EarlyDataIndicationNewSessionTicket(new.TLSObject):
-    max_early_data_size: int
+@dataclass
+class EarlyDataIndicationNewSessionTicket(TLSExtension):
+    extension_type = ExtensionType.early_data
+    handshake_context = HandshakeType.new_session_ticket
 
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            4,
-        ]
+    max_early_data_size: uint32
 
 
 @dataclass(frozen=True)
@@ -40,10 +36,3 @@ class EarlyData:
             return EarlyDataIndicationEncryptedExtensions.parse(br)
         elif h_type == HandshakeType.new_session_ticket:
             return EarlyDataIndicationNewSessionTicket.parse(br)
-
-    @classmethod
-    def from_bytes(cls, data: bytes, **additional_data):
-        br = BytesReader(data)
-        res = cls.parse(br, **additional_data)
-        assert br.rest_length == 0
-        return res

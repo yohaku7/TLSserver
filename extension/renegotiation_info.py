@@ -1,14 +1,11 @@
 from dataclasses import dataclass
 
-from reader import new
+from common import ExtensionType
+from reader.struct import variable, TLSExtension
 
 
-@dataclass(frozen=True)
-class RenegotiationInfo(new.TLSObject):
-    renegotiated_connection: bytes
+@dataclass
+class RenegotiationInfo(TLSExtension):
+    extension_type = ExtensionType.renegotiation_info
 
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            1
-        ]
+    renegotiated_connection: variable[1]

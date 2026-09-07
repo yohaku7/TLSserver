@@ -1,14 +1,11 @@
 from dataclasses import dataclass
 
-from reader import new
+from common import ExtensionType
+from reader.struct import TLSExtension, variable
 
 
-@dataclass(frozen=True)
-class Cookie(new.TLSObject):
-    cookie: bytes
+@dataclass
+class Cookie(TLSExtension):
+    extension_type = ExtensionType.cookie
 
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            (2, True),
-        ]
+    cookie: variable[2]

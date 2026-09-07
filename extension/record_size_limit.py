@@ -1,16 +1,13 @@
 from dataclasses import dataclass
 
-from reader import new
-
 __all__ = ["RecordSizeLimit"]
 
+from common import ExtensionType
+from reader.struct import TLSExtension, uint16
 
-@dataclass(frozen=True)
-class RecordSizeLimit(new.TLSObject):
-    limit: int
 
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            2
-        ]
+@dataclass
+class RecordSizeLimit(TLSExtension):
+    extension_type = ExtensionType.record_size_limit
+
+    limit: uint16

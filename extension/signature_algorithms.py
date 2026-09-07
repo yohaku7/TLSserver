@@ -1,26 +1,18 @@
 from dataclasses import dataclass
 
-from common import SignatureScheme
-from reader import new
+from common import SignatureScheme, ExtensionType
+from reader.struct import TLSExtension, vector
 
 
-@dataclass(frozen=True)
-class SignatureAlgorithms(new.TLSObject):
-    supported_signature_algorithms: list[SignatureScheme]
+@dataclass
+class SignatureAlgorithms(TLSExtension):
+    extension_type = ExtensionType.signature_algorithms
 
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            (2, True, 2)
-        ]
+    supported_signature_algorithms: vector[2, SignatureScheme]
 
 
-@dataclass(frozen=True)
-class SignatureAlgorithmsCert(new.TLSObject):
-    supported_signature_algorithms: list[SignatureScheme]
+@dataclass
+class SignatureAlgorithmsCert(TLSExtension):
+    extension_type = ExtensionType.signature_algorithms_cert
 
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            (2, True, 2)
-        ]
+    supported_signature_algorithms: vector[2, SignatureScheme]

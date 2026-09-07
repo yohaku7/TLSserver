@@ -10,11 +10,14 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.hmac import HMAC, hashes
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
+from common import HandshakeType
 from crypto import elliptic
 from crypto.aes import AES128
 from crypto.gcm import GCM
 from crypto.x25519 import X25519, X25519PublicKey
-from reader import Block, Blocks, BytesReader
+from handshake.handshake import TLSHandshake
+from reader import BytesReader
+from reader.struct import TLSObject, uint16, variable
 
 SHA256_HASH_LEN: int = 32
 
@@ -67,18 +70,18 @@ class SessionTicket:
     def decrypt_ticket(self, ticket: bytes) -> tuple[bytes, int]:
         tag = ticket[-16:]
         br = BytesReader(ticket[:-16])
-        key_id, iv, encrypted = Blocks([
-            Block(4, "raw"),
-            Block(16, "raw"),
-            Block(2, "raw", variable=True),
-        ]).parse(br)
+        key_id, iv, encrypted = (
+            br.fixed(4),
+            br.fixed(16),
+            br.vector(2),
+        )
         gcm = GCM(self.aes, iv)
         plaintext, valid = gcm.decrypt(key_id + iv, encrypted, tag)
         br = BytesReader(plaintext)
-        ticket_age_add, psk = Blocks([
-            Block(4, "int"),
-            Block(1, "raw", variable=True),
-        ]).parse(br)
+        ticket_age_add, psk = (
+            br.uint32(),
+            br.vector(1),
+        )
         return psk, ticket_age_add
 
 
@@ -88,6 +91,9 @@ class TranscriptHash:
         self.__context = hashes.Hash(algorithm)
 
         self.__empty_digest = hashes.Hash(algorithm).finalize()
+
+        # 簡単のため、Cookie の HMAC ハッシュ関数を Transcript Hash と同じにする
+        self.__cookie_hmac_key = secrets.token_bytes(self.digest_size)
 
     @property
     def empty_digest(self) -> bytes:
@@ -112,8 +118,38 @@ class TranscriptHash:
     def digest(self) -> bytes:
         return self.__context.copy().finalize()
 
+    def reset_with_cookie(self, cookie: bytes):
+        assert self.verify_cookie(cookie)
+        content = cookie[:-self.digest_size]
+        msg_hash = TLSHandshake(
+            HandshakeType.message_hash,
+            self.digest_size,
+            content,
+        ).to_bytes()
+        self.reset_with_message_hash(msg_hash)
+
+    def create_cookie(self, raw_client_hello: bytes) -> bytes:
+        ch_hash = hashes.Hash(self.__algo)
+        ch_hash.update(raw_client_hello)
+        cookie = ch_hash.finalize()
+        mac = HKDF.HMAC(self.__cookie_hmac_key, cookie)
+        cookie += mac
+        return cookie
+
+    def verify_cookie(self, cookie: bytes) -> bool:
+        content = cookie[:-self.digest_size]
+        mac = cookie[-self.digest_size:]
+        calculated_mac = HKDF.HMAC(self.__cookie_hmac_key, content)
+        return calculated_mac == mac
+
 
 class HKDF:
+    @dataclass
+    class HkdfLabel(TLSObject):
+        length: uint16
+        label: variable[1]
+        context: variable[1]
+
     @staticmethod
     def HMAC(key: bytes, data: bytes):
         hmac = HMAC(key, hashes.SHA256())
@@ -144,19 +180,9 @@ class HKDF:
 
     @staticmethod
     def HKDF_Expand_Label(secret: bytes, label: bytes, context: bytes, length: int):
-        # https://tex2e.github.io/rfc-translater/html/rfc8446.html#7-1--Key-Schedule
-        hkdf_label = Blocks([
-            Block(2, "int"),
-            Block(1, "raw", variable=True),
-            Block(1, "raw", variable=True)
-        ]).unparse(
-            length, b"tls13 " + label, context
-        )
+        # refer: RFC8446 §7.1
+        hkdf_label = HKDF.HkdfLabel(length, b"tls13 " + label, context).to_bytes()
         return HKDF.HKDF_Expand(secret, hkdf_label, length)
-
-
-class RecordReader:
-    pass
 
 
 class RecordKeyKind(Enum):
@@ -260,6 +286,10 @@ class KeySchedule:
         return self.__binder_key
 
     @property
+    def negotiated_psk(self) -> bool:
+        return self.__psk != b""
+
+    @property
     def psk(self) -> bytes:
         if self.__psk == b"":
             return self.__zeros
@@ -307,12 +337,12 @@ class KeySchedule:
 
     def derive_application_secrets(self):
         self.master_secret = HKDF.HKDF_Extract(self.__secret_state, self.__zeros)
-        self.client_application_traffic_secret.append(
+        self.client_application_traffic_secret = (
             self.Derive_Secret(self.master_secret,
                                b"c ap traffic",
                                self.transcript.digest())
         )
-        self.server_application_traffic_secret.append(
+        self.server_application_traffic_secret = (
             self.Derive_Secret(self.master_secret,
                                b"s ap traffic",
                                self.transcript.digest())

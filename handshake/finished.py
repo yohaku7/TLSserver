@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from reader import new
+from reader.struct import TLSObject, fixed
 
 """
    +-----------+-------------------------+-----------------------------+
@@ -21,12 +21,6 @@ from reader import new
 """
 
 
-@dataclass(frozen=True)
-class Finished(new.TLSObject):
-    verify_data: bytes
-
-    @classmethod
-    def _get_lengths(cls) -> list[int | tuple | None]:
-        return [
-            32
-        ]
+@dataclass
+class Finished(TLSObject):
+    verify_data: fixed[32]
