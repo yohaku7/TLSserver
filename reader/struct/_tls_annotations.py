@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 from typing import Annotated
 
-
 __all__ = [
     "uint8",
     "uint16",
@@ -12,7 +11,7 @@ __all__ = [
     "vector",
 ]
 
-type uint8  = Annotated[int, UInt(1)]
+type uint8 = Annotated[int, UInt(1)]
 type uint16 = Annotated[int, UInt(2)]
 type uint24 = Annotated[int, UInt(3)]
 type uint32 = Annotated[int, UInt(4)]

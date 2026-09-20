@@ -1,14 +1,22 @@
 from abc import ABC
-from dataclasses import is_dataclass, fields, dataclass
-from typing import get_type_hints, get_origin, Annotated, get_args, TypeAliasType, ClassVar
+from dataclasses import dataclass, fields, is_dataclass
+from typing import (
+    Annotated,
+    ClassVar,
+    TypeAliasType,
+    get_args,
+    get_origin,
+    get_type_hints,
+)
 
-from common import ExtensionType, HandshakeType
 from reader import BytesReader
-from reader.struct._tls_enum import TLSIntEnum
-from reader.struct._tls_annotations import UInt, Fixed, Vector, Variable
+from reader._tls_enum import TLSIntEnum
+from reader.struct._tls_annotations import Fixed, UInt, Variable, Vector
+from tls.common import AlertDescription, ExtensionType, HandshakeType, TLSAlertException
 
 __all__ = [
     "TLSObject",
+    "TLSHandshake",
     "TLSExtension",
 ]
 
@@ -33,19 +41,19 @@ def _read_field(reader: BytesReader, annotation):
         if isinstance(metadata, Variable):
             return reader.fixed(reader.read_uint(metadata.header_size))
         if isinstance(metadata, Vector):
-            raw = reader.vector(metadata.header_size)
-            element_type = getattr(metadata, "element", base)
+            raw = reader.variable(metadata.header_size)
+            element_type = metadata.element
             return _parse_vector(raw, element_type)
 
     if annotation is bytes:
         return reader.fixed(reader.remaining_length)
 
     if isinstance(annotation, type) and issubclass(annotation, TLSIntEnum):
-        raw_value = reader.read_uint(annotation.byte_length)
+        raw_value = reader.read_uint(annotation.byte_length())
         return annotation(raw_value)
 
-    if isinstance(annotation, type) and hasattr(annotation, "from_bytes"):
-        return annotation.from_bytes(reader.fixed(reader.remaining_length))
+    if isinstance(annotation, type) and hasattr(annotation, "from_reader"):
+        return annotation.from_reader(reader)
 
     raise TypeError(f"unsupported TLS field: {annotation}")
 
@@ -84,9 +92,9 @@ def _write_field(value, annotation) -> bytes | None:
         return bytes(value)
 
     if isinstance(value, TLSIntEnum):
-        return int(value.value).to_bytes(value.byte_length, "big")
+        return int(value.value).to_bytes(value.byte_length(), "big")
     if isinstance(annotation, type) and issubclass(annotation, TLSIntEnum):
-        return int(value).to_bytes(annotation.byte_length, "big")
+        return int(value).to_bytes(annotation.byte_length(), "big")
 
     if hasattr(value, "to_bytes") and callable(getattr(value, "to_bytes")):
         return value.to_bytes()
@@ -99,9 +107,8 @@ def _parse_vector(data: bytes, element_type) -> list:
     result = []
 
     while reader.remaining_length > 0:
-        result.append(
-            _read_field(reader, element_type)
-        )
+        field = _read_field(reader, element_type)
+        result.append(field)
 
     return result
 
@@ -115,18 +122,34 @@ class TLSObject(ABC):
 
     @classmethod
     def from_bytes(cls, data: bytes):
-        annotations = get_type_hints(cls, include_extras=True)
         reader = BytesReader(data)
+        obj = cls.from_reader(reader)
+        if reader.remaining_length > 0:
+            raise TLSAlertException(AlertDescription.decode_error)
+        return obj
+
+    @classmethod
+    def from_reader(cls, reader: BytesReader, *, require_eof: bool = False):
+        annotations = get_type_hints(cls, include_extras=True)
         values = {}
 
-        for field in fields(cls):
-            annotation = annotations[field.name]
-            value = _read_field(reader, annotation)
-            if value is None:
-                continue
-            values[field.name] = value
+        try:
+            for field in fields(cls):
+                annotation = annotations[field.name]
+                value = _read_field(reader, annotation)
+                if value is None:
+                    continue
+                values[field.name] = value
+        except EOFError:
+            raise TLSAlertException(AlertDescription.decode_error)
 
-        return cls(**values)
+        if require_eof and reader.remaining_length > 0:
+            raise TLSAlertException(AlertDescription.decode_error)
+
+        obj = cls(**values)
+        obj.validate()
+
+        return obj
 
     def to_bytes(self) -> bytes:
         annotations = get_type_hints(type(self), include_extras=True)
@@ -142,16 +165,32 @@ class TLSObject(ABC):
 
         return b"".join(result)
 
+    def validate(self) -> None:
+        pass
+
+
+class TLSHandshake(TLSObject):
+    handshake_type: ClassVar[HandshakeType]
+
+    def to_bytes(self) -> bytes:
+        content = super().to_bytes()
+        length = len(content).to_bytes(3, "big")
+        return self.handshake_type.to_bytes() + length + content
+
 
 class TLSExtension(TLSObject):
     extension_type: ClassVar[ExtensionType]
     handshake_context: ClassVar[HandshakeType | None] = None
 
-    _registry: ClassVar[dict[tuple[HandshakeType | None, ExtensionType], "TLSExtension"]] = {}
+    _registry: ClassVar[
+        dict[tuple[HandshakeType | None, ExtensionType], "TLSExtension"]
+    ] = {}
 
     def __init_subclass__(cls) -> None:
         super().__init_subclass__()
-        if hasattr(cls, "extension_type") and not getattr(cls, "__abstractmethods__", None):
+        if hasattr(cls, "extension_type") and not getattr(
+            cls, "__abstractmethods__", None
+        ):
             key = (cls.handshake_context, cls.extension_type)
             cls._registry[key] = cls
 
@@ -162,19 +201,23 @@ class TLSExtension(TLSObject):
 
     @classmethod
     def from_bytes(cls, data: bytes, context: HandshakeType | None = None):
+        reader = BytesReader(data)
+        return cls.from_reader(reader, context)
+
+    @classmethod
+    def from_reader(cls, reader: BytesReader, context: HandshakeType | None = None):
         if cls is TLSExtension:
-            tag = ExtensionType.from_bytes(data[:2])
-            length = int.from_bytes(data[2:4], "big")
-            if len(data) != 4 + length:
-                raise RuntimeError(f"illegal extension length. tag = {tag}, length = {length}, real length = {len(data)}")
-            value = data[4:]
+            # TLSExtension.from_reader は Extension のヘッダも含めて読む
+            tag = ExtensionType.from_bytes(reader.fixed(2))
+            length = int.from_bytes(reader.fixed(2), "big")
+            value = reader.fixed(length)
             ext_cls = cls._registry.get((context, tag))
             if not ext_cls:
                 ext_cls = cls._registry.get((None, tag))
             if not ext_cls:
                 return UnknownExtension.create(tag, value)
             return ext_cls._from_value(value)
-        return super().from_bytes(data)
+        return super().from_reader(reader)
 
     @classmethod
     def _from_value(cls, value: bytes):
