@@ -2,12 +2,10 @@
 import secrets
 from dataclasses import dataclass
 
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.hashes import HashAlgorithm
-
 from crypto import asn1
 from crypto.ecc.key import ECPrivateKey, ECPublicKey
 from crypto.ecc.point import InfinityPoint
+from crypto.hash import HashAlgorithm, Hash
 
 __all__ = [
     "ECDSASignature",
@@ -47,7 +45,7 @@ def sign(
     # 楕円曲線は奇素数体上にあると仮定する。
     n = private_key.curve.domain.n
     hash_len = hash_algorithm.digest_size * 8
-    H = hashes.Hash.hash(hash_algorithm, msg)
+    H = Hash.hash(hash_algorithm, msg)
     if n.bit_length() >= hash_len:
         e = int.from_bytes(H, "big")
     else:
@@ -76,7 +74,7 @@ def verify(
     hash_len = hash_algorithm.digest_size * 8
     if (not 1 <= signature.r <= n - 1) or (not 1 <= signature.s <= n - 1):
         return False
-    H = hashes.Hash.hash(hash_algorithm, msg)
+    H = Hash.hash(hash_algorithm, msg)
     if n.bit_length() >= hash_len:
         e = int.from_bytes(H, "big")
     else:

@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
-from cryptography.hazmat.primitives import hashes
-
+from crypto.hash import HashAlgorithm
 from crypto.hkdf import HKDF
 from reader.struct import TLSObject, uint16, variable
 
@@ -16,7 +15,7 @@ class HkdfLabel(TLSObject):
 
 
 def hkdf_expand_label(
-    hash_algorithm: hashes.HashAlgorithm,
+    hash_algorithm: HashAlgorithm,
     secret: bytes,
     label: bytes,
     context: bytes,
@@ -28,6 +27,7 @@ def hkdf_expand_label(
 
 
 def main():
+    from crypto.hash import SHA256
     # お借りしました:
     # https://github.com/elliptic-shiho/tls13/blob/816fb6ee584965806ecbb9ecab249fd45e07c702/src/tls/crypto/cipher_suite.rs#L204-L219
     initial_secret = bytes.fromhex(
@@ -36,7 +36,7 @@ def main():
     client_initial_secret = bytes.fromhex(
         "c00cf151ca5be075ed0ebfb5c80323c42d6b7db67881289af4008f1f6c357aea"
     )
-    actual = hkdf_expand_label(hashes.SHA256(), initial_secret, b"client in", b"", 32)
+    actual = hkdf_expand_label(SHA256, initial_secret, b"client in", b"", 32)
     assert actual == client_initial_secret
 
 

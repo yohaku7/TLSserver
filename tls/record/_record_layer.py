@@ -1,8 +1,7 @@
 from asyncio import StreamReader, StreamWriter
 from dataclasses import dataclass, field
 
-from cryptography.hazmat.primitives import hashes
-
+from crypto.hash import HashAlgorithm
 from tls.alert import Alert
 from tls.common import (
     AlertDescription,
@@ -13,14 +12,14 @@ from tls.common import (
     PeerTLSAlertException,
     TLSAlertException,
 )
+from tls.key_schedule import hkdf_expand_label
 from tls.record import TLSCiphertext, TLSInnerPlaintext, TLSRecord, TLSRecordHeader
-
-from ..key_schedule import hkdf_expand_label
 from ._key import (
     AES128GCMRecordKeyState,
     PlainRecordKeyState,
     RecordKeyKind,
     RecordKeyState,
+    AES256GCMRecordKeyState,
 )
 
 __all__ = ["TLSRecordLayer"]
@@ -60,6 +59,8 @@ class TLSRecordLayer:
         match cipher_suite_info.cipher_suite:
             case CipherSuite.TLS_AES_128_GCM_SHA256:
                 factory = AES128GCMRecordKeyState
+            case CipherSuite.TLS_AES_256_GCM_SHA384:
+                factory = AES256GCMRecordKeyState
             case _:
                 raise ValueError("unsupported cipher suite")
         self.__key = TLSRecordKeyPair(factory, cipher_suite_info.hash_algorithm)
@@ -232,17 +233,19 @@ class TLSRecordKeyPair:
     def __init__(
         self,
         key_factory: type[RecordKeyState] = PlainRecordKeyState,
-        hash_algorithm: hashes.HashAlgorithm | None = None,
+        hash_algorithm: HashAlgorithm | None = None,
     ):
         self.__recv_key_state = key_factory(RecordKeyKind.PLAINTEXT)
         self.__send_key_state = key_factory(RecordKeyKind.PLAINTEXT)
 
         self.__key_factory = key_factory
         if hash_algorithm:
-            self.__hash_algo: hashes.HashAlgorithm = hash_algorithm
+            self.__hash_algo: HashAlgorithm = hash_algorithm
 
     def __make_key(self, secret: bytes) -> tuple[bytes, bytes]:
-        key = hkdf_expand_label(self.__hash_algo, secret, b"key", b"", 16)
+        key = hkdf_expand_label(
+            self.__hash_algo, secret, b"key", b"", self.__key_factory.key_length
+        )
         iv = hkdf_expand_label(self.__hash_algo, secret, b"iv", b"", 12)
 
         return key, iv

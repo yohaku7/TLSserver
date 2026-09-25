@@ -2,11 +2,10 @@ import secrets
 from dataclasses import dataclass
 from enum import Enum, auto
 
-from cryptography.hazmat.primitives import hashes
-
+from crypto.hash import SHA256, SHA384
 from reader import BytesReader
 from reader.struct import TLSExtension
-from tls.authentication import TLSCertificateManager
+from tls.authentication import TLSCertificateManager, TLSClientCertificate
 from tls.common import (
     CipherSuite,
     CipherSuiteInfo,
@@ -30,9 +29,11 @@ from tls.extension import (
     PreSharedKeyClientHello,
     PreSharedKeyServerHello,
     SupportedVersionsServerHello,
+    SignatureAlgorithms,
 )
 from tls.handshake import (
     Certificate,
+    CertificateRequest,
     CertificateVerify,
     EncryptedExtensions,
     EndOfEarlyData,
@@ -124,7 +125,11 @@ class TLSHandshakeHandler:
     SUPPORTED_CIPHER_SUITES = (
         CipherSuiteInfo(
             CipherSuite.TLS_AES_128_GCM_SHA256,
-            hashes.SHA256(),
+            SHA256,
+        ),
+        CipherSuiteInfo(
+            CipherSuite.TLS_AES_256_GCM_SHA384,
+            SHA384,
         ),
     )
     SUPPORTED_PROTOCOL_VERSION = (ProtocolVersion.TLS_1_3,)
@@ -146,6 +151,8 @@ class TLSHandshakeHandler:
         session_ticket: SessionTicketManager,
         certificate: TLSCertificateManager,
         accept_early_data: bool,
+        request_client_certificate: bool,
+        key_log_file_path: str | None = None,
     ):
         self.__state = TLSHandshakeHandlerState.START
 
@@ -165,6 +172,8 @@ class TLSHandshakeHandler:
         self.__ticket = session_ticket
         self.__cert = certificate
         self.__accept_early_data = accept_early_data
+        self.__certificate_request = request_client_certificate
+        self.__key_log_file_path = key_log_file_path
 
     @property
     def negotiated_info(self) -> NegotiatedInfo:
@@ -189,9 +198,6 @@ class TLSHandshakeHandler:
 
         if self.__state == TLSHandshakeHandlerState.WAIT_CERT:
             await self._process_wait_cert()
-
-            assert self.__state == TLSHandshakeHandlerState.WAIT_CV
-            await self._process_wait_cv()
 
         assert self.__state == TLSHandshakeHandlerState.WAIT_FINISHED
         await self._process_wait_finished(ch)
@@ -306,7 +312,11 @@ class TLSHandshakeHandler:
         self.__info.cipher_suite = await self.negotiate_cipher_suite(ch.cipher_suites)
         if self.__hrr is None:
             # Transcript Hash, KeySchedule, Record Layer にハッシュ関数を適用する
-            self.__schedule = KeySchedule(self.__info.cipher_suite.hash_algorithm)
+            self.__schedule = KeySchedule(
+                self.__info.cipher_suite.hash_algorithm,
+                ch.random,
+                self.__key_log_file_path,
+            )
             self.__record.set_cipher_suite(self.__info.cipher_suite)
 
         # refer: RFC9846 §9.2
@@ -503,6 +513,14 @@ class TLSHandshakeHandler:
         self.__schedule.transcript.update(handshake)
         await self.__record.send(handshake, ContentType.handshake)
 
+        # （クライアントを認証する場合）CertificateRequest の送信
+        # refer: RFC9846 §4.4.2
+        # Servers which are authenticating with a resumption PSK MUST NOT send the CertificateRequest message
+        # in the main handshake, though they MAY send it in post-handshake authentication (see Section 4.7.2)
+        # provided that the client has sent the "post_handshake_auth" extension (see Section 4.3.6).
+        if self.__certificate_request and not self.__schedule.negotiated_psk:
+            await self.send_certificate_request()
+
         # (Certificate、CertificateVerify)、Finished の送信
         if not self.__schedule.negotiated_psk:
             await self.send_certificate()
@@ -550,26 +568,58 @@ class TLSHandshakeHandler:
             RecordKeyKind.HANDSHAKE, self.__schedule.client_handshake_traffic_secret
         )
 
-        # クライアントに認証を求めない
-        self.__state = TLSHandshakeHandlerState.WAIT_FINISHED
+        # クライアントの認証の分岐
+        if self.__certificate_request and not self.__schedule.negotiated_psk:
+            self.__state = TLSHandshakeHandlerState.WAIT_CERT
+        else:
+            self.__state = TLSHandshakeHandlerState.WAIT_FINISHED
 
     async def _process_wait_cert(self):
-        raise NotImplementedError
+        # Client Certificate を受信する
+        fragment = await self.__record.recv_handshake_message()
+        br = BytesReader(fragment)
+        header = TLSHandshakeHeader.from_reader(br)
+        if header.handshake_type != HandshakeType.certificate:
+            raise TLSAlertException(AlertDescription.unexpected_message)
+        certificate = Certificate.from_reader(br, require_eof=True)
+        self.__schedule.transcript.update(certificate.to_bytes())
 
-    async def _process_wait_cv(self):
-        raise NotImplementedError
+        # クライアントの証明書がない場合、認証しない
+        if len(certificate.certificate_list) == 0:
+            self.__state = TLSHandshakeHandlerState.WAIT_FINISHED
+            return
+
+        cert = TLSClientCertificate(certificate.certificate_list)
+
+        # Client CertificateVerify を受信する
+        fragment = await self.__record.recv_handshake_message()
+        br = BytesReader(fragment)
+        header = TLSHandshakeHeader.from_reader(br)
+        if header.handshake_type != HandshakeType.certificate_verify:
+            raise TLSAlertException(AlertDescription.unexpected_message)
+        cert_verify = CertificateVerify.from_reader(br, require_eof=True)
+        signature_content = (
+            b"\x20" * 64
+            + b"TLS 1.3, client CertificateVerify"
+            + b"\x00"
+            + self.__schedule.transcript.digest()
+        )
+        if not cert.verify(signature_content, cert_verify.signature, SHA256):
+            raise TLSAlertException(AlertDescription.decrypt_error)
+        self.__schedule.transcript.update(cert_verify.to_bytes())
+
+        self.__state = TLSHandshakeHandlerState.WAIT_FINISHED
 
     async def _process_wait_finished(self, info: TLSClientHelloInfo):
         # Client Finished を受信する
         if info.early_data_exist and not self.__accept_early_data:
-            while True:
-                record = await self.__record.recv(skip_decode_err=True)
-                if record:
-                    break
+            fragment = await self.__record.recv_handshake_message(
+                skip_application_data=True
+            )
         else:
-            record = await self.__record.recv()
+            fragment = await self.__record.recv_handshake_message()
 
-        br = BytesReader(record.fragment)
+        br = BytesReader(fragment)
         header = TLSHandshakeHeader.from_reader(br)
         if header.handshake_type != HandshakeType.finished:
             raise TLSAlertException(AlertDescription.unexpected_message)
@@ -594,7 +644,9 @@ class TLSHandshakeHandler:
             ext.append(value)
 
         info = TLSClientHelloInfo(
-            client_hello.legacy_session_id, client_hello.cipher_suites
+            client_hello.random,
+            client_hello.legacy_session_id,
+            client_hello.cipher_suites,
         )
 
         # ClientHello の Extensions を解析する
@@ -645,6 +697,18 @@ class TLSHandshakeHandler:
         )
         return hrr
 
+    async def send_certificate_request(self):
+        ext = [
+            SignatureAlgorithms(
+                [
+                    SignatureScheme.ecdsa_secp256r1_sha256,
+                ]
+            ).to_bytes(),
+        ]
+        handshake = CertificateRequest(b"", b"".join(ext)).to_bytes()
+        self.__schedule.transcript.update(handshake)
+        await self.__record.send(handshake, ContentType.handshake)
+
     async def send_certificate(self):
         certificate = Certificate.make(self.__cert.cert, b"").to_bytes()
         self.__schedule.transcript.update(certificate)
@@ -661,9 +725,7 @@ class TLSHandshakeHandler:
 
         cv = CertificateVerify(
             self.__info.signature_algorithm,
-            self.__cert.sign(
-                signature_content, self.__info.cipher_suite.hash_algorithm
-            ),
+            self.__cert.sign(signature_content, SHA256),
         ).to_bytes()
         self.__schedule.transcript.update(cv)
         await self.__record.send(cv, ContentType.handshake)

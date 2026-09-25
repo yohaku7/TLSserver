@@ -2,7 +2,7 @@
 # Refer: NIST FIPS197 (https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.197-upd1.pdf)
 from crypto.aes.modes import CBC, ECB
 
-from ..aes import AES128, AES192, AES256, AESAlgorithm, SBox
+from ..aes.aes_algorithm import AES128, AES192, AES256, AESAlgorithm, SBox
 
 
 def test_xTimes():

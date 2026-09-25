@@ -9,6 +9,7 @@ __all__ = ["TLSClientHelloInfo"]
 
 @dataclass
 class TLSClientHelloInfo:
+    random: bytes
     legacy_session_id: bytes
     cipher_suites: list[CipherSuite | int]
     supported_versions: list[ProtocolVersion | int] | None = None

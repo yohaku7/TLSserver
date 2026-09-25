@@ -1,22 +1,21 @@
 import secrets
 
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.hmac import HMAC
-
+from crypto.hash import SHA256, HashAlgorithm
+from crypto.hmac import HMAC
 from tls.handshake import MessageHash
 
 __all__ = ["TranscriptHash"]
 
 
 class TranscriptHash:
-    def __init__(self, algorithm: hashes.HashAlgorithm):
+    def __init__(self, algorithm: HashAlgorithm):
         self.__algo = algorithm
-        self.__context = hashes.Hash(algorithm)
+        self.__context = algorithm()
 
-        self.__empty_digest = hashes.Hash(algorithm).finalize()
+        self.__empty_digest = algorithm().digest()
 
-        cookie_hmac_key = secrets.token_bytes(hashes.SHA256.digest_size)
-        self.__cookie_hmac = HMAC(cookie_hmac_key, hashes.SHA256())
+        cookie_hmac_key = secrets.token_bytes(SHA256.digest_size)
+        self.__cookie_hmac = HMAC(SHA256, cookie_hmac_key)
 
     @property
     def empty_digest(self) -> bytes:
@@ -29,17 +28,17 @@ class TranscriptHash:
     def binder_digest(self, truncated_client_hello: bytes) -> bytes:
         h = self.__context.copy()
         h.update(truncated_client_hello)
-        return h.finalize()
+        return h.digest()
 
     def reset_with_message_hash(self, msg_hash: bytes):
-        self.__context = hashes.Hash(self.__algo)
+        self.__context = self.__algo()
         self.update(msg_hash)
 
     def update(self, data: bytes):
         self.__context.update(data)
 
     def digest(self) -> bytes:
-        return self.__context.copy().finalize()
+        return self.__context.digest()
 
     def reset_with_cookie(self, cookie: bytes):
         assert self.verify_cookie(cookie)
@@ -48,12 +47,12 @@ class TranscriptHash:
         self.reset_with_message_hash(msg_hash)
 
     def create_cookie(self, raw_client_hello: bytes) -> bytes:
-        ch_hash = hashes.Hash(self.__algo)
+        ch_hash = self.__algo()
         ch_hash.update(raw_client_hello)
-        cookie = ch_hash.finalize()
+        cookie = ch_hash.digest()
         hmac = self.__cookie_hmac.copy()
         hmac.update(cookie)
-        cookie += hmac.finalize()
+        cookie += hmac.digest()
         return cookie
 
     def verify_cookie(self, cookie: bytes) -> bool:
@@ -61,5 +60,5 @@ class TranscriptHash:
         mac = cookie[-self.digest_size :]
         hmac = self.__cookie_hmac.copy()
         hmac.update(content)
-        calculated_mac = hmac.finalize()
+        calculated_mac = hmac.digest()
         return calculated_mac == mac

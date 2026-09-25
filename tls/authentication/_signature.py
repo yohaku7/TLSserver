@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
 
-from cryptography.hazmat.primitives.hashes import HashAlgorithm
-
+from crypto.hash import HashAlgorithm
 from crypto.rsa.pkcs1_signature import rsa_ssa_pss_sign
 from tls.common import SignatureScheme
 

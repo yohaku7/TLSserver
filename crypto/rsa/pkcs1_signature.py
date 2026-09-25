@@ -2,9 +2,7 @@
 import secrets
 from dataclasses import dataclass
 
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.hashes import HashAlgorithm
-
+from crypto.hash import HashAlgorithm, Hash
 from crypto.rsa.key import RSAPrivateKey, RSAPublicKey
 from crypto.rsa.primitives import rsa_signature_primitive, rsa_verification_primitive
 
@@ -36,7 +34,7 @@ def mgf1(mgfSeed: bytes, maskLen: int, hash_algorithm: HashAlgorithm) -> bytes:
     T = b""
     for i in range((maskLen + hLen - 1) // hLen):
         C = i.to_bytes(4, "big")
-        T += hashes.Hash.hash(hash_algorithm, mgfSeed + C)
+        T += Hash.hash(hash_algorithm, mgfSeed + C)
     return T[:maskLen]
 
 
@@ -44,12 +42,12 @@ def emsa_pss_encode(
     message: bytes, hash_algorithm: HashAlgorithm, emBits: int, *, sLen: int = 0
 ) -> bytes:
     emLen = (emBits + 7) // 8
-    mHash = hashes.Hash.hash(hash_algorithm, message)
+    mHash = Hash.hash(hash_algorithm, message)
     if emLen < hash_algorithm.digest_size + sLen + 2:
         raise ValueError("encoding error")
     salt = secrets.token_bytes(sLen)
     M_dash = b"\x00" * 8 + mHash + salt
-    H = hashes.Hash.hash(hash_algorithm, M_dash)
+    H = Hash.hash(hash_algorithm, M_dash)
     PS = b"\x00" * (emLen - sLen - hash_algorithm.digest_size - 2)
     DB = PS + b"\x01" + salt
     dbMask = mgf1(H, emLen - hash_algorithm.digest_size - 1, hash_algorithm)
@@ -69,7 +67,7 @@ def emsa_pss_verify(
 ) -> bool:
     emLen = (emBits + 7) // 8
     hLen = hash_algorithm.digest_size
-    mHash = hashes.Hash.hash(hash_algorithm, message)
+    mHash = Hash.hash(hash_algorithm, message)
     if emLen < hLen + sLen + 2:
         return False
     if EM[-1] != 0xBC:
@@ -87,7 +85,7 @@ def emsa_pss_verify(
         return False
     salt = DB[-sLen:] if sLen else b""
     M_dash = b"\x00" * 8 + mHash + salt
-    H_dash = hashes.Hash.hash(hash_algorithm, M_dash)
+    H_dash = Hash.hash(hash_algorithm, M_dash)
     return H == H_dash
 
 

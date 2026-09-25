@@ -1,20 +1,26 @@
 from typing import Literal
 
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.hmac import HMAC
 
+from crypto.hash import HashAlgorithm
+from crypto.hmac import HMAC
 from crypto.hkdf import HKDF
+from tls.key_log import TLSKeyLogger, TLSKeyLogFileLabel
 from tls.key_schedule import TranscriptHash, hkdf_expand_label
 
 __all__ = ["KeySchedule"]
 
 
 class KeySchedule:
-    def __init__(self, hash_algorithm: hashes.HashAlgorithm):
+    def __init__(
+        self,
+        hash_algorithm: HashAlgorithm,
+        client_hello_random: bytes | None = None,
+        key_log_file_path: str | None = None,
+    ):
         self.__transcript = TranscriptHash(hash_algorithm)
         self.digest_size = hash_algorithm.digest_size
         self.__hash_algo = hash_algorithm
-        self.empty_digest = hashes.Hash.hash(hash_algorithm, b"")
+        self.empty_digest = hash_algorithm().digest()
 
         self.__secret_state: bytes = b""
 
@@ -32,6 +38,11 @@ class KeySchedule:
         self.__psk: bytes = b""
 
         self.__zeros = (0).to_bytes(self.digest_size)
+
+        if client_hello_random is not None and key_log_file_path is not None:
+            self.__key_log = TLSKeyLogger(key_log_file_path, client_hello_random)
+        else:
+            self.__key_log = None
 
     @property
     def transcript(self):
@@ -75,8 +86,15 @@ class KeySchedule:
         self.client_early_traffic_secret = self.Derive_Secret(
             early_secret, b"c e traffic", self.transcript.digest()
         )
+        self._write_log(
+            TLSKeyLogFileLabel.CLIENT_EARLY_TRAFFIC_SECRET,
+            self.client_early_traffic_secret,
+        )
         self.early_exporter_master_secret = self.Derive_Secret(
             early_secret, b"e exp master", self.transcript.digest()
+        )
+        self._write_log(
+            TLSKeyLogFileLabel.EARLY_EXPORTER_SECRET, self.early_exporter_master_secret
         )
 
         self.__secret_state = self.Derive_Secret(
@@ -91,8 +109,16 @@ class KeySchedule:
         self.client_handshake_traffic_secret = self.Derive_Secret(
             handshake_secret, b"c hs traffic", self.transcript.digest()
         )
+        self._write_log(
+            TLSKeyLogFileLabel.CLIENT_HANDSHAKE_TRAFFIC_SECRET,
+            self.client_handshake_traffic_secret,
+        )
         self.server_handshake_traffic_secret = self.Derive_Secret(
             handshake_secret, b"s hs traffic", self.transcript.digest()
+        )
+        self._write_log(
+            TLSKeyLogFileLabel.SERVER_HANDSHAKE_TRAFFIC_SECRET,
+            self.server_handshake_traffic_secret,
         )
 
         self.__secret_state = self.Derive_Secret(
@@ -106,12 +132,21 @@ class KeySchedule:
         self.client_application_traffic_secret = self.Derive_Secret(
             self.master_secret, b"c ap traffic", self.transcript.digest()
         )
+        self._write_log(
+            TLSKeyLogFileLabel.CLIENT_TRAFFIC_SECRET_0,
+            self.client_application_traffic_secret,
+        )
         self.server_application_traffic_secret = self.Derive_Secret(
             self.master_secret, b"s ap traffic", self.transcript.digest()
+        )
+        self._write_log(
+            TLSKeyLogFileLabel.SERVER_TRAFFIC_SECRET_0,
+            self.server_application_traffic_secret,
         )
         self.exporter_master_secret = self.Derive_Secret(
             self.master_secret, b"exp master", self.transcript.digest()
         )
+        self._write_log(TLSKeyLogFileLabel.EXPORTER_SECRET, self.exporter_master_secret)
 
     def derive_resumption_secret(self):
         assert self.master_secret is not None
@@ -138,9 +173,9 @@ class KeySchedule:
                 b"",
                 self.digest_size,
             )
-        hmac = HMAC(finished_key, self.__hash_algo)
+        hmac = HMAC(self.__hash_algo, finished_key)
         hmac.update(self.transcript.digest())
-        return hmac.finalize()
+        return hmac.digest()
 
     def derive_psk(self, ticket_nonce: bytes) -> bytes:
         return self.Derive_Secret(
@@ -158,6 +193,10 @@ class KeySchedule:
             b"",
             self.digest_size,
         )
-        hmac = HMAC(binder_finished_key, self.__hash_algo)
+        hmac = HMAC(self.__hash_algo, binder_finished_key)
         hmac.update(self.transcript.binder_digest(truncated_client_hello))
-        return hmac.finalize() == binder_entry
+        return hmac.digest() == binder_entry
+
+    def _write_log(self, label: TLSKeyLogFileLabel, secret: bytes):
+        if self.__key_log:
+            self.__key_log.write(label, secret)

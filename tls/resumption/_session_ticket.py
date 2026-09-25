@@ -1,11 +1,9 @@
 import secrets
 
-from cryptography.hazmat.primitives import hashes
-
 from crypto.aes import AES128
 from crypto.aes.gcm import GCM
+from crypto.hash import SHA256
 from crypto.hkdf import HKDF
-from Crypto.Util.number import long_to_bytes
 from reader import BytesReader
 
 __all__ = ["SessionTicketManager"]
@@ -31,7 +29,7 @@ class SessionTicketManager:
         with open("./temp/stek.key", mode="rb") as f:
             self.st_master_key = f.read()
 
-        self.__hash_algo = hashes.SHA256()
+        self.__hash_algo = SHA256
         self.__digest_size = self.__hash_algo.digest_size
 
         self.st_master_key = HKDF.extract(
@@ -51,10 +49,10 @@ class SessionTicketManager:
         ticket = b""
         ticket += key_id
         ticket += iv
-        plaintext = long_to_bytes(ticket_age_add, 4) + long_to_bytes(len(psk), 1) + psk
+        plaintext = ticket_age_add.to_bytes(4, "big") + len(psk).to_bytes(1, "big") + psk
         gcm = GCM(self.aes, iv)
         ciphertext, tag = gcm.encrypt(key_id + iv, plaintext, 16)
-        ticket += long_to_bytes(len(ciphertext), 2)
+        ticket += len(ciphertext).to_bytes(2, "big")
         ticket += ciphertext
         ticket += tag
         self.key_id += 1

@@ -1,4 +1,5 @@
 from .certificate import Certificate, CertificateEntry
+from .certificate_request import CertificateRequest
 from .certificate_verify import CertificateVerify
 from .client_hello import TLSClientHello
 from .client_hello_info import TLSClientHelloInfo
@@ -14,6 +15,7 @@ from .server_hello import TLSServerHello
 __all__ = [
     "CertificateEntry",
     "Certificate",
+    "CertificateRequest",
     "CertificateVerify",
     "TLSClientHello",
     "TLSClientHelloInfo",

@@ -1,1 +1,2 @@
 from ._certificate import TLSCertificateManager
+from ._client_certificate import TLSClientCertificate

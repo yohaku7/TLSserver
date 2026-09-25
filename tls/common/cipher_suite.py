@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
-from cryptography.hazmat.primitives import hashes
-
+from crypto.hash import HashAlgorithm
 from reader import TLSIntEnum
 
 __all__ = ["CipherSuite", "CipherSuiteInfo"]
@@ -24,4 +23,4 @@ class CipherSuite(TLSIntEnum):
 @dataclass
 class CipherSuiteInfo:
     cipher_suite: CipherSuite
-    hash_algorithm: hashes.HashAlgorithm
+    hash_algorithm: HashAlgorithm

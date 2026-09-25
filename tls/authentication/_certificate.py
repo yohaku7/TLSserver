@@ -1,12 +1,13 @@
 from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.serialization import load_pem_private_key
+from cryptography.hazmat.primitives.serialization import load_pem_private_key, Encoding
 
 from crypto.ecc import signature
 from crypto.ecc.curve import SECP256R1
 from crypto.ecc.key import ECPrivateKey
 
 __all__ = ["TLSCertificateManager"]
+
+from crypto.hash import HashAlgorithm
 
 
 class TLSCertificateManager:
@@ -22,9 +23,9 @@ class TLSCertificateManager:
         with open(cert_path, "rb") as f:
             cert = f.read()
             cert = x509.load_pem_x509_certificate(cert)
-        self.__cert = cert.public_bytes(serialization.Encoding.DER)
+        self.__cert = cert.public_bytes(Encoding.DER)
 
-    def sign(self, content: bytes, hash_algorithm: hashes.HashAlgorithm) -> bytes:
+    def sign(self, content: bytes, hash_algorithm: HashAlgorithm) -> bytes:
         return signature.sign(self.__private_key, content, hash_algorithm).encode()
 
     @property

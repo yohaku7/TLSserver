@@ -29,6 +29,7 @@ class TLSServerConnection:
         session_ticket: SessionTicketManager,
         conn_id: int,
         accept_early_data: bool,
+        request_client_certificate: bool,
     ):
         self.__reader = reader
         self.__writer = writer
@@ -38,13 +39,17 @@ class TLSServerConnection:
 
         self.__id = conn_id
 
-        self.__cert = TLSCertificateManager("temp/key.pem", "temp/cert.pem")
+        self.__cert = TLSCertificateManager(
+            "temp/cert/server.key", "temp/cert/server.crt"
+        )
 
         self.__handshake = TLSHandshakeHandler(
             self.__record,
             self.__session_ticket,
             self.__cert,
             accept_early_data,
+            request_client_certificate,
+            "temp/keylog.txt",
         )
 
     async def process(self):
@@ -106,6 +111,7 @@ class TLSServerConnection:
                 print(
                     f'[#{self.__id}] Received: "{pln.fragment.decode().removesuffix("\n")}"'
                 )
+                await self.__record.send(pln.fragment, ContentType.application_data)
             elif pln.content_type == ContentType.handshake:
                 br = BytesReader(pln.fragment)
                 header = TLSHandshakeHeader.from_reader(br)
@@ -151,7 +157,7 @@ async def handle_client(
     session_ticket: SessionTicketManager,
     id: int,
 ):
-    conn = TLSServerConnection(reader, writer, session_ticket, id, True)
+    conn = TLSServerConnection(reader, writer, session_ticket, id, True, False)
 
     try:
         await conn.process()
