@@ -1,2 +1,5 @@
 /temp/
 /test/
+__pycache__/
+*.py[cod]
+.venv/

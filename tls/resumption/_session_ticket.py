@@ -58,19 +58,31 @@ class SessionTicketManager:
         self.key_id += 1
         return ticket
 
-    def decrypt_ticket(self, ticket: bytes) -> tuple[bytes, int]:
+    def decrypt_ticket(self, ticket: bytes) -> tuple[bytes, int] | None:
+        if len(ticket) < 16:
+            return None
+
         tag = ticket[-16:]
-        br = BytesReader(ticket[:-16])
-        key_id, iv, encrypted = (
-            br.fixed(4),
-            br.fixed(16),
-            br.variable(2),
-        )
-        gcm = GCM(self.aes, iv)
-        plaintext, valid = gcm.decrypt(key_id + iv, encrypted, tag)
-        br = BytesReader(plaintext)
-        ticket_age_add, psk = (
-            br.uint32(),
-            br.variable(1),
-        )
+        try:
+            br = BytesReader(ticket[:-16])
+            key_id, iv, encrypted = (
+                br.fixed(4),
+                br.fixed(16),
+                br.variable(2),
+            )
+            gcm = GCM(self.aes, iv)
+            plaintext, valid = gcm.decrypt(key_id + iv, encrypted, tag)
+            if not valid:
+                # refer: RFC9846 §4.3.11
+                # Any unknown PSKs
+                # (e.g., ones not in the PSK database or encrypted with an unknown key)
+                # SHOULD simply be ignored.
+                return None
+            br = BytesReader(plaintext)
+            ticket_age_add, psk = (
+                br.uint32(),
+                br.variable(1),
+            )
+        except (EOFError, ValueError):
+            return None
         return psk, ticket_age_add

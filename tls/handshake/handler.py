@@ -267,10 +267,13 @@ class TLSHandshakeHandler:
         if len(pre_shared_key.identities) != len(pre_shared_key.binders):
             raise TLSAlertException(AlertDescription.illegal_parameter)
 
-        # psk の復号
-        psk, ticket_age_add = self.__ticket.decrypt_ticket(
+        # psk の復号。チケットが不正だった場合は通常のハンドシェイクにフォールバックする。
+        decrypted = self.__ticket.decrypt_ticket(
             pre_shared_key.identities[selected_index].identity
         )
+        if decrypted is None:
+            return None
+        psk, ticket_age_add = decrypted
 
         # チケット年齢の検証。不可だった場合は 0-RTT を拒否する。
         age = pre_shared_key.identities[selected_index].obfuscated_ticket_age
