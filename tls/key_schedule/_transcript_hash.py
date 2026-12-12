@@ -2,6 +2,7 @@ import secrets
 
 from crypto.hash import SHA256, HashAlgorithm
 from crypto.hmac import HMAC
+from tls.common import AlertDescription, TLSAlertException
 from tls.handshake import MessageHash
 
 __all__ = ["TranscriptHash"]
@@ -21,10 +22,6 @@ class TranscriptHash:
     def empty_digest(self) -> bytes:
         return self.__empty_digest
 
-    @property
-    def digest_size(self) -> int:
-        return self.__algo.digest_size
-
     def binder_digest(self, truncated_client_hello: bytes) -> bytes:
         h = self.__context.copy()
         h.update(truncated_client_hello)
@@ -41,8 +38,9 @@ class TranscriptHash:
         return self.__context.digest()
 
     def reset_with_cookie(self, cookie: bytes):
-        assert self.verify_cookie(cookie)
-        content = cookie[: -self.digest_size]
+        if not self.verify_cookie(cookie):
+            raise TLSAlertException(AlertDescription.illegal_parameter)
+        content = cookie[: -SHA256.digest_size]
         msg_hash = MessageHash(content).to_bytes()
         self.reset_with_message_hash(msg_hash)
 
@@ -56,9 +54,9 @@ class TranscriptHash:
         return cookie
 
     def verify_cookie(self, cookie: bytes) -> bool:
-        content = cookie[: -self.digest_size]
-        mac = cookie[-self.digest_size :]
+        content = cookie[: -SHA256.digest_size]
+        mac = cookie[-SHA256.digest_size :]
         hmac = self.__cookie_hmac.copy()
         hmac.update(content)
         calculated_mac = hmac.digest()
-        return calculated_mac == mac
+        return secrets.compare_digest(calculated_mac, mac)
