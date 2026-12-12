@@ -4,15 +4,9 @@ import secrets
 
 from reader import BytesReader
 from tls.authentication import TLSCertificateManager
-from tls.common import (
-    AlertDescription,
-    AlertLevel,
-    ContentType,
-    HandshakeType,
-    KeyUpdateRequest,
-    PeerTLSAlertException,
-    TLSAlertException,
-)
+from tls.common import (AlertDescription, AlertLevel, ContentType,
+                        HandshakeType, KeyUpdateRequest, PeerTLSAlertException,
+                        TLSAlertException)
 from tls.extension import EarlyDataIndicationNewSessionTicket
 from tls.handshake import NewSessionTicket, TLSHandshakeHeader, TLSKeyUpdate
 from tls.handshake.handler import TLSHandshakeHandler

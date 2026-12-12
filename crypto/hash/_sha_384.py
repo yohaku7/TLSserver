@@ -1,10 +1,6 @@
 from crypto.hash import Hash
-from crypto.hash._sha_algorithm import (
-    HashValue,
-    Word,
-    WordAlgorithm64Bit,
-    padding_message_1024bit,
-)
+from crypto.hash._sha_algorithm import (HashValue, Word, WordAlgorithm64Bit,
+                                        padding_message_1024bit)
 
 
 class SHA384(Hash):

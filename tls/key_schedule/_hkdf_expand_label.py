@@ -28,6 +28,7 @@ def hkdf_expand_label(
 
 def main():
     from crypto.hash import SHA256
+
     # お借りしました:
     # https://github.com/elliptic-shiho/tls13/blob/816fb6ee584965806ecbb9ecab249fd45e07c702/src/tls/crypto/cipher_suite.rs#L204-L219
     initial_secret = bytes.fromhex(

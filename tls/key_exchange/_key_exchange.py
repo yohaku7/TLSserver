@@ -3,7 +3,8 @@ from abc import ABC, abstractmethod
 from crypto.ecc.curve import CURVE25519, SECP256R1, SECP384R1, SECP521R1
 from crypto.ecc.ecdh import ecdh
 from crypto.ecc.encoding import decode_point, encode_point
-from crypto.ecc.key_pair import ECCKeyPair, generate_key_pair_using_extra_random_bits
+from crypto.ecc.key_pair import (ECCKeyPair,
+                                 generate_key_pair_using_extra_random_bits)
 from crypto.ecc.validation import ecc_full_public_key_validation
 from crypto.ecc.x25519 import X25519PrivateKey, X25519PublicKey, X25519Util
 from tls.common import AlertDescription, NamedGroup, TLSAlertException

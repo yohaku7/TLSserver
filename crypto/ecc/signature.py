@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from crypto import asn1
 from crypto.ecc.key import ECPrivateKey, ECPublicKey
 from crypto.ecc.point import InfinityPoint
-from crypto.hash import HashAlgorithm, Hash
+from crypto.hash import Hash, HashAlgorithm
 
 __all__ = [
     "ECDSASignature",

@@ -11,7 +11,8 @@ __all__ = [
     "PskBinderEntry",
 ]
 
-from reader.struct import TLSExtension, TLSObject, uint16, uint32, variable, vector
+from reader.struct import (TLSExtension, TLSObject, uint16, uint32, variable,
+                           vector)
 
 
 @dataclass

@@ -1,18 +1,13 @@
 from abc import ABC
 from dataclasses import dataclass, fields, is_dataclass
-from typing import (
-    Annotated,
-    ClassVar,
-    TypeAliasType,
-    get_args,
-    get_origin,
-    get_type_hints,
-)
+from typing import (Annotated, ClassVar, TypeAliasType, get_args, get_origin,
+                    get_type_hints)
 
 from reader import BytesReader
 from reader._tls_enum import TLSIntEnum
 from reader.struct._tls_annotations import Fixed, UInt, Variable, Vector
-from tls.common import AlertDescription, ExtensionType, HandshakeType, TLSAlertException
+from tls.common import (AlertDescription, ExtensionType, HandshakeType,
+                        TLSAlertException)
 
 __all__ = [
     "TLSObject",

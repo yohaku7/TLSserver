@@ -1,7 +1,6 @@
 # refer: RFC9850 (https://www.rfc-editor.org/info/rfc9850/)
 from enum import Enum
 
-
 __all__ = ["TLSKeyLogFileLabel", "TLSKeyLogger"]
 
 from pathlib import Path

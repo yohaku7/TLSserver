@@ -1,12 +1,13 @@
 from cryptography import x509
 from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+from cryptography.hazmat.primitives.asymmetric.utils import \
+    decode_dss_signature
 
-from crypto.hash import HashAlgorithm
 from crypto.ecc import signature
 from crypto.ecc.curve import SECP256R1
 from crypto.ecc.point import ECPoint
 from crypto.ecc.validation import ecc_partial_public_key_validation
+from crypto.hash import HashAlgorithm
 from tls.handshake import CertificateEntry
 
 __all__ = ["TLSClientCertificate"]

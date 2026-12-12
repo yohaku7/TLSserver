@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
-from tls.common import CipherSuite, NamedGroup, ProtocolVersion, SignatureScheme
+from tls.common import (CipherSuite, NamedGroup, ProtocolVersion,
+                        SignatureScheme)
 from tls.common.psk_key_exchange_mode import PskKeyExchangeMode
 from tls.extension import Cookie, KeyShareClientHello, PreSharedKeyClientHello
 

@@ -1,5 +1,6 @@
 from cryptography import x509
-from cryptography.hazmat.primitives.serialization import load_pem_private_key, Encoding
+from cryptography.hazmat.primitives.serialization import (Encoding,
+                                                          load_pem_private_key)
 
 from crypto.ecc import signature
 from crypto.ecc.curve import SECP256R1

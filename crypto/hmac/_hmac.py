@@ -3,7 +3,6 @@ from copy import deepcopy
 
 from crypto.hash import Hash
 
-
 __all__ = ["HMAC"]
 
 

@@ -2,9 +2,10 @@
 import secrets
 from dataclasses import dataclass
 
-from crypto.hash import HashAlgorithm, Hash
+from crypto.hash import Hash, HashAlgorithm
 from crypto.rsa.key import RSAPrivateKey, RSAPublicKey
-from crypto.rsa.primitives import rsa_signature_primitive, rsa_verification_primitive
+from crypto.rsa.primitives import (rsa_signature_primitive,
+                                   rsa_verification_primitive)
 
 __all__ = [
     "mgf1",

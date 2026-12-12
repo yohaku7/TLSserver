@@ -3,24 +3,15 @@ from dataclasses import dataclass, field
 
 from crypto.hash import HashAlgorithm
 from tls.alert import Alert
-from tls.common import (
-    AlertDescription,
-    AlertLevel,
-    CipherSuite,
-    CipherSuiteInfo,
-    ContentType,
-    PeerTLSAlertException,
-    TLSAlertException,
-)
+from tls.common import (AlertDescription, AlertLevel, CipherSuite,
+                        CipherSuiteInfo, ContentType, PeerTLSAlertException,
+                        TLSAlertException)
 from tls.key_schedule import hkdf_expand_label
-from tls.record import TLSCiphertext, TLSInnerPlaintext, TLSRecord, TLSRecordHeader
-from ._key import (
-    AES128GCMRecordKeyState,
-    PlainRecordKeyState,
-    RecordKeyKind,
-    RecordKeyState,
-    AES256GCMRecordKeyState,
-)
+
+from ._key import (AES128GCMRecordKeyState, AES256GCMRecordKeyState,
+                   PlainRecordKeyState, RecordKeyKind, RecordKeyState)
+from ._record_structure import (TLSCiphertext, TLSInnerPlaintext, TLSRecord,
+                                TLSRecordHeader)
 
 __all__ = ["TLSRecordLayer"]
 

@@ -1,6 +1,7 @@
 # refer: SEC 1 v2.0 §2.3.3, §2.3.5, §2.3.7 (https://www.secg.org/sec1-v2.pdf)
 
-from crypto.ecc.conversion import bytes_to_field_element, field_element_to_bytes
+from crypto.ecc.conversion import (bytes_to_field_element,
+                                   field_element_to_bytes)
 from crypto.ecc.curve import EllipticCurve
 from crypto.ecc.field import root_mod
 from crypto.ecc.point import ECPoint, InfinityPoint, Point

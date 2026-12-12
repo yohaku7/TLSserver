@@ -6,43 +6,20 @@ from crypto.hash import SHA256, SHA384
 from reader import BytesReader
 from reader.struct import TLSExtension
 from tls.authentication import TLSCertificateManager, TLSClientCertificate
-from tls.common import (
-    CipherSuite,
-    CipherSuiteInfo,
-    ContentType,
-    ExtensionType,
-    HandshakeType,
-    NamedGroup,
-    ProtocolVersion,
-    PskKeyExchangeMode,
-    SignatureScheme,
-    TLSAlertException,
-)
+from tls.common import (CipherSuite, CipherSuiteInfo, ContentType,
+                        ExtensionType, HandshakeType, NamedGroup,
+                        ProtocolVersion, PskKeyExchangeMode, SignatureScheme,
+                        TLSAlertException)
 from tls.common.alert_description import AlertDescription
-from tls.extension import (
-    Cookie,
-    EarlyDataIndicationEncryptedExtensions,
-    KeyShareClientHello,
-    KeyShareEntry,
-    KeyShareHelloRetryRequest,
-    KeyShareServerHello,
-    PreSharedKeyClientHello,
-    PreSharedKeyServerHello,
-    SupportedVersionsServerHello,
-    SignatureAlgorithms,
-)
-from tls.handshake import (
-    Certificate,
-    CertificateRequest,
-    CertificateVerify,
-    EncryptedExtensions,
-    EndOfEarlyData,
-    Finished,
-    TLSClientHello,
-    TLSClientHelloInfo,
-    TLSHandshakeHeader,
-    TLSServerHello,
-)
+from tls.extension import (Cookie, EarlyDataIndicationEncryptedExtensions,
+                           KeyShareClientHello, KeyShareEntry,
+                           KeyShareHelloRetryRequest, KeyShareServerHello,
+                           PreSharedKeyClientHello, PreSharedKeyServerHello,
+                           SignatureAlgorithms, SupportedVersionsServerHello)
+from tls.handshake import (Certificate, CertificateRequest, CertificateVerify,
+                           EncryptedExtensions, EndOfEarlyData, Finished,
+                           TLSClientHello, TLSClientHelloInfo,
+                           TLSHandshakeHeader, TLSServerHello)
 from tls.key_exchange import create_key_exchange
 from tls.key_schedule import KeySchedule
 from tls.record import RecordKeyKind, TLSRecordLayer

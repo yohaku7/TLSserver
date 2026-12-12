@@ -1,6 +1,7 @@
 # refer: NIST FIPS 180-4 (https://doi.org/10.6028/NIST.FIPS.180-4)
-from ._sha_algorithm import HashValue, WordAlgorithm32Bit, Word, padding_message_512bit
 from ._hash import Hash
+from ._sha_algorithm import (HashValue, Word, WordAlgorithm32Bit,
+                             padding_message_512bit)
 
 
 class SHA256(Hash):

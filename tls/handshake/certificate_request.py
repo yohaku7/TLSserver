@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from reader.struct import TLSHandshake, variable
 from tls.common import HandshakeType
 
-
 __all__ = ["CertificateRequest"]
 
 
