@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import secrets
 from dataclasses import dataclass
 
 from crypto.aes.modes import AESModeWithIVAndAuthenticatedData
@@ -121,8 +122,7 @@ class GCM(AESModeWithIVAndAuthenticatedData):
             H, authenticated_data, ciphertext
         ) ^ int.from_bytes(self.aes.encrypt(Y0))
 
-        # fix: constant-time の数値比較に変更
-        if int.from_bytes(tag) != actual_tag:
+        if not secrets.compare_digest(tag, actual_tag.to_bytes(len(tag))):
             return b"", False
 
         P = b""
