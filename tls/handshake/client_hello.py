@@ -21,6 +21,11 @@ class TLSClientHello(TLSHandshake):
 
     def validate(self) -> None:
         # refer: RFC9846 §4.2.2
+        # A server which receives a legacy_version value not equal to 0x0303
+        # MUST abort the handshake with a "protocol_version" alert.
+        if self.legacy_version != 0x0303:
+            raise TLSAlertException(AlertDescription.protocol_version)
+
         # For every TLS 1.3 ClientHello, this list MUST contain exactly one byte, set to zero,
         # which corresponds to the "null" compression method in prior versions of TLS.
         # If a TLS 1.3 ClientHello is received with any other value in this field, the server
